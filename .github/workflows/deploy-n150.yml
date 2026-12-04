@@ -1,8 +1,7 @@
 name: Release WeDou to N150
 
-# No R2 secrets required: the artifact is published as a GitHub Release and
-# deploy-agent falls back to GitHub direct (measured 200 / 0.6s from N150).
-# The optional R2 upload used by sibling projects is intentionally omitted.
+# 产物同时发布到 GitHub Release 和 Cloudflare R2（共享 Action，仓库内无任何 Secret）；
+# deploy-agent 优先从 R2 下载，找不到才回退 GitHub Release。
 
 on:
   push:
@@ -18,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -48,6 +48,13 @@ jobs:
           body: "Auto build ${{ steps.ver.outputs.sha }}"
           files: wedou.tar.gz
           prerelease: true
+
+      # 共享 Action：GitHub OIDC → 上传门卫 Worker → R2；仓库内无 Secret，失败只告警。
+      - name: Upload artifact to R2
+        uses: sherlockguo-yc/deploy-tools/r2-upload@v1
+        with:
+          artifact: wedou.tar.gz
+          sha: ${{ steps.ver.outputs.sha }}
 
       - name: Notify N150
         continue-on-error: true
