@@ -85,7 +85,7 @@ app.post('/api/auth/register', (req, res) => {
   try {
     const { username, password } = validate(req.body);
     const { user, recoveryCode } = register(username, password);
-    setSession(res, user);
+    setSession(req, res, user);
     res.json({ user: publicUser(user), recoveryCode });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -96,7 +96,7 @@ app.post('/api/auth/login', (req, res) => {
   try {
     const { username, password } = validate(req.body);
     const user = login(username, password);
-    setSession(res, user);
+    setSession(req, res, user);
     res.json({ user: publicUser(user) });
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -111,15 +111,15 @@ app.post('/api/auth/reset', (req, res) => {
     if (!code) throw new Error('请输入恢复码');
     if (newPassword.length < 6 || newPassword.length > 128) throw new Error('新密码需至少 6 个字符');
     const { user, recoveryCode } = resetPassword(username, code, newPassword);
-    setSession(res, user);
+    setSession(req, res, user);
     res.json({ user: publicUser(user), recoveryCode });
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
 });
 
-app.post('/api/auth/logout', (_req, res) => {
-  clearSession(res);
+app.post('/api/auth/logout', (req, res) => {
+  clearSession(req, res);
   res.json({ ok: true });
 });
 

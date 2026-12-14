@@ -95,18 +95,38 @@ export function resetPassword(username, recoveryCode, newPassword) {
   return { user: { ...user, hash, salt }, recoveryCode: nextCode };
 }
 
-export function setSession(res, user) {
+/**
+ * 判定当前请求是否经 HTTPS 到达。
+ *
+ * 服务跑在隧道/反代后面，TLS 在外层终结，Node 看到的始终是明文连接，
+ * 因此只能读 `X-Forwarded-Proto`。`SECURE_COOKIE` 可强制覆盖：
+ * `=1` 强制带 Secure，`=0` 强制不带（本地明文调试用）。
+ */
+export function isSecureRequest(req) {
+  const override = process.env.SECURE_COOKIE;
+  if (override === '1') return true;
+  if (override === '0') return false;
+  const proto = String(req?.headers?.['x-forwarded-proto'] ?? '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  return proto === 'https';
+}
+
+export function setSession(req, res, user) {
   const token = sign({ sub: user.id, exp: Date.now() + SESSION_MS });
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     maxAge: SESSION_MS,
-    secure: false,
+    // 明文直连时不能带 Secure：浏览器会直接拒收该 Cookie，表现为「登录成功却仍是未登录」
+    secure: isSecureRequest(req),
   });
 }
 
-export function clearSession(res) {
-  res.clearCookie(COOKIE, { httpOnly: true, sameSite: 'lax' });
+export function clearSession(req, res) {
+  // 属性必须与下发时一致，否则浏览器认为不是同一个 Cookie，清不掉
+  res.clearCookie(COOKIE, { httpOnly: true, sameSite: 'lax', secure: isSecureRequest(req) });
 }
 
 export function userFromRequest(req) {
